@@ -1078,7 +1078,7 @@ class MoveUpQuaternionProceduralOperator(bpy.types.Operator):
         source_procedural_bone_data = context.object.source_procedural_bone_data
 
         source_procedural_bone_data.quaternion_procedurals.move(source_procedural_bone_data.active_quaternion_procedural,
-                                                            source_procedural_bone_data.active_quaternion_procedural - 1)
+                                                                source_procedural_bone_data.active_quaternion_procedural - 1)
         source_procedural_bone_data.active_quaternion_procedural -= 1
 
         return {"FINISHED"}
@@ -1098,7 +1098,7 @@ class MoveDownQuaternionProceduralOperator(bpy.types.Operator):
         source_procedural_bone_data = context.object.source_procedural_bone_data
 
         source_procedural_bone_data.quaternion_procedurals.move(source_procedural_bone_data.active_quaternion_procedural,
-                                                            source_procedural_bone_data.active_quaternion_procedural + 1)
+                                                                source_procedural_bone_data.active_quaternion_procedural + 1)
         source_procedural_bone_data.active_quaternion_procedural += 1
 
         return {"FINISHED"}
@@ -1530,7 +1530,7 @@ class MoveUpAimatProceduralOperator(bpy.types.Operator):
         source_procedural_bone_data = context.object.source_procedural_bone_data
 
         source_procedural_bone_data.aimat_procedurals.move(source_procedural_bone_data.active_aimat_procedural,
-                                                            source_procedural_bone_data.active_aimat_procedural - 1)
+                                                           source_procedural_bone_data.active_aimat_procedural - 1)
         source_procedural_bone_data.active_aimat_procedural -= 1
 
         return {"FINISHED"}
@@ -1538,7 +1538,7 @@ class MoveUpAimatProceduralOperator(bpy.types.Operator):
 
 class MoveDownAimatProceduralOperator(bpy.types.Operator):
     bl_idname = "source_procedural.aimat_move_down"
-    bl_label = "Move Down Qimat Procedural"
+    bl_label = "Move Down Aimat Procedural"
     bl_description = "Moves the selected aimat down"
 
     @classmethod
@@ -1550,7 +1550,7 @@ class MoveDownAimatProceduralOperator(bpy.types.Operator):
         source_procedural_bone_data = context.object.source_procedural_bone_data
 
         source_procedural_bone_data.aimat_procedurals.move(source_procedural_bone_data.active_aimat_procedural,
-                                                            source_procedural_bone_data.active_aimat_procedural + 1)
+                                                           source_procedural_bone_data.active_aimat_procedural + 1)
         source_procedural_bone_data.active_aimat_procedural += 1
 
         return {"FINISHED"}
@@ -2368,8 +2368,8 @@ def debug_draw():
     source_procedural_bone_data = context.object.source_procedural_bone_data
     jiggle_procedurals = source_procedural_bone_data.jiggle_procedurals
 
-    for jiggle_procedual in jiggle_procedurals:
-        target_bone = context.object.pose.bones.get(jiggle_procedual.target_bone)
+    for jiggle_procedural in jiggle_procedurals:
+        target_bone = context.object.pose.bones.get(jiggle_procedural.target_bone)
         if target_bone is None:
             continue
 
@@ -2386,37 +2386,37 @@ def debug_draw():
         else:
             matrix = (target_bone.bone.matrix_local @ target_bone.matrix_basis).normalized()
 
-        if jiggle_procedual.angle_constraint == "CONSTRAINT":
+        if jiggle_procedural.angle_constraint == "CONSTRAINT":
             debug_shader.uniform_float("color", (0.0, 0.0, 1.0, 0.50))
-            cone = create_cone(matrix.col[3].to_3d(), matrix.col[0].to_3d(), matrix.col[1].to_3d(), matrix.col[2].to_3d(), 5, jiggle_procedual.angle_limit)
+            cone = create_cone(matrix.col[3].to_3d(), matrix.col[0].to_3d(), matrix.col[1].to_3d(), matrix.col[2].to_3d(), 5, jiggle_procedural.angle_limit)
             batch = batch_for_shader(debug_shader, 'TRIS', {"pos": cone[0]}, indices=cone[1])
             batch.draw(debug_shader)
 
-        if jiggle_procedual.yaw_constraint == "CONSTRAINT":
+        if jiggle_procedural.yaw_constraint == "CONSTRAINT":
             debug_shader.uniform_float("color", (0.0, 1.0, 0.0, 0.50))
             position = matrix.col[3].to_3d()
             up = matrix.col[1].to_3d()
             forward = matrix.col[2].to_3d()
 
-            minimum_wall = create_wall(position, up, forward, 2.5, 5.0, jiggle_procedual.yaw_minimum)
+            minimum_wall = create_wall(position, up, forward, 2.5, 5.0, jiggle_procedural.yaw_minimum)
             batch = batch_for_shader(debug_shader, 'TRIS', {"pos": minimum_wall})
             batch.draw(debug_shader)
 
-            maximum_wall = create_wall(position, up, forward, 2.5, 5.0, jiggle_procedual.yaw_maximum)
+            maximum_wall = create_wall(position, up, forward, 2.5, 5.0, jiggle_procedural.yaw_maximum)
             batch = batch_for_shader(debug_shader, 'TRIS', {"pos": maximum_wall})
             batch.draw(debug_shader)
 
-        if jiggle_procedual.pitch_constraint == "CONSTRAINT":
+        if jiggle_procedural.pitch_constraint == "CONSTRAINT":
             debug_shader.uniform_float("color", (1.0, 0.0, 0.0, 0.50))
             position = matrix.col[3].to_3d()
             left = matrix.col[0].to_3d()
             forward = matrix.col[2].to_3d()
 
-            minimum_wall = create_wall(position, -left, forward, 2.5, 5.0, jiggle_procedual.pitch_minimum)
+            minimum_wall = create_wall(position, -left, forward, 2.5, 5.0, jiggle_procedural.pitch_minimum)
             batch = batch_for_shader(debug_shader, 'TRIS', {"pos": minimum_wall})
             batch.draw(debug_shader)
 
-            maximum_wall = create_wall(position, -left, forward, 2.5, 5.0, jiggle_procedual.pitch_maximum)
+            maximum_wall = create_wall(position, -left, forward, 2.5, 5.0, jiggle_procedural.pitch_maximum)
             batch = batch_for_shader(debug_shader, 'TRIS', {"pos": maximum_wall})
             batch.draw(debug_shader)
 
