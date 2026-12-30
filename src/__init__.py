@@ -23,6 +23,11 @@ bl_info = {
 
 # region Simulation
 
+class QuaternionState:
+    def __init__(self):
+        pass
+
+
 def simulate_quaternion_procedural(previewer, quaternion_procedural):
     if len(quaternion_procedural.triggers) == 0:
         return
@@ -129,6 +134,11 @@ def simulate_quaternion_procedural(previewer, quaternion_procedural):
     control_bone_position = (control_bone.parent.bone.matrix_local.inverted_safe() @ control_bone.bone.matrix_local).to_translation() * distance
     target_translation = Matrix.Translation(override_position + control_bone_position + pos)
     quaternion_procedural_target.matrix_world = target_bone.parent.matrix @ target_translation @ target_rotation
+
+
+class AimatState:
+    def __init__(self):
+        pass
 
 
 def simulate_aimat_procedural(previewer, aimat_procedural):
@@ -573,31 +583,31 @@ previewing_states = {}
 def previewing():
     source_procedural_previewing_data = bpy.context.scene.source_procedural_previewing_data
 
+    global previewing_states
+
     for previewer in source_procedural_previewing_data.previewers:
         source_procedural_bone_data = previewer.armature.source_procedural_bone_data
+        preview_states = previewing_states.setdefault(previewer.armature, {})
 
         for quaternion_procedural in source_procedural_bone_data.quaternion_procedurals:
             if not quaternion_procedural.preview:
                 continue
 
+            quaternion_state = preview_states.setdefault(quaternion_procedural.identifier, QuaternionState())
             simulate_quaternion_procedural(previewer.armature, quaternion_procedural)
 
         for aimat_procedural in source_procedural_bone_data.aimat_procedurals:
             if not aimat_procedural.preview:
                 continue
 
+            aimat_state = preview_states.setdefault(aimat_procedural.identifier, AimatState())
             simulate_aimat_procedural(previewer.armature, aimat_procedural)
 
         for jiggle_procedural in source_procedural_bone_data.jiggle_procedurals:
             if not jiggle_procedural.preview:
                 continue
 
-            global previewing_states
-            jiggle_state = previewing_states.get(jiggle_procedural.name)
-            if jiggle_state is None:
-                previewing_states[jiggle_procedural.name] = JiggleState()
-                jiggle_state = previewing_states.get(jiggle_procedural.name)
-
+            jiggle_state = preview_states.setdefault(jiggle_procedural.identifier, JiggleState())
             simulate_jiggle_procedural(previewer.armature, jiggle_procedural, jiggle_state, now())
 
     return 1.0 / source_procedural_previewing_data.update_rate
@@ -612,6 +622,22 @@ def update_previewing(self, context):
     if self.previewing and not is_previewer:
         previewer = source_procedural_previewing_data.previewers.add()
         previewer.armature = active_armature
+
+        source_procedural_bone_data = active_armature.source_procedural_bone_data
+        for quaternion_procedural in source_procedural_bone_data.quaternion_procedurals:
+            if quaternion_procedural.identifier == -1:
+                quaternion_procedural.identifier = source_procedural_bone_data.procedural_identifier_generator
+                source_procedural_bone_data.procedural_identifier_generator += 1
+
+        for aimat_procedural in source_procedural_bone_data.aimat_procedurals:
+            if aimat_procedural.identifier == -1:
+                aimat_procedural.identifier = source_procedural_bone_data.procedural_identifier_generator
+                source_procedural_bone_data.procedural_identifier_generator += 1
+
+        for jiggle_procedural in source_procedural_bone_data.jiggle_procedurals:
+            if jiggle_procedural.identifier == -1:
+                jiggle_procedural.identifier = source_procedural_bone_data.procedural_identifier_generator
+                source_procedural_bone_data.procedural_identifier_generator += 1
 
     if not self.previewing and is_previewer:
         for index, previewer in enumerate(source_procedural_previewing_data.previewers):
@@ -655,8 +681,7 @@ def copy_quaternion_procedural_trigger(source, destination):
 
 
 class QuaternionProceduralProperty(bpy.types.PropertyGroup):
-    name: bpy.props.StringProperty(default="New Quaternion Procedural", name="Name", description="The name of the quaternion procedural",
-                                   update=lambda self, context: enforce_unique_name(self, context.object.source_procedural_bone_data.quaternion_procedurals))
+    name: bpy.props.StringProperty(default="New Quaternion Procedural", name="Name", description="The name of the quaternion procedural")
     target_bone: bpy.props.StringProperty(name="Target Bone", description="The bone that will be procedurally animated")
     control_bone: bpy.props.StringProperty(name="Control Bone", description="The bone that will drive the target bone")
     override_position: bpy.props.BoolProperty(default=False, description="Allows to override the position of the target bone")
@@ -666,6 +691,7 @@ class QuaternionProceduralProperty(bpy.types.PropertyGroup):
     triggers: bpy.props.CollectionProperty(type=QuaternionProceduralTriggerProperty)
     active_trigger: bpy.props.IntProperty(name="Active Trigger")
     preview: bpy.props.BoolProperty(default=True)
+    identifier: bpy.props.IntProperty(default=-1)
 
 
 def copy_quaternion_procedural(source, destination):
@@ -679,8 +705,7 @@ def copy_quaternion_procedural(source, destination):
 
 
 class AimatProceduralProperty(bpy.types.PropertyGroup):
-    name: bpy.props.StringProperty(default="New Aimat Procedural", name="Name", description="The name of the aimat procedural",
-                                   update=lambda self, context: enforce_unique_name(self, context.object.source_procedural_bone_data.aimat_procedurals))
+    name: bpy.props.StringProperty(default="New Aimat Procedural", name="Name", description="The name of the aimat procedural")
     procedural_bone: bpy.props.StringProperty(name="Procedural Bone", description="The bone that will be procedurally animated")
     aim_target: bpy.props.PointerProperty(name="Aim Target", description="The attachment the procedural bone will target",
                                           type=bpy.types.Object, poll=lambda self, object: object.type == 'EMPTY')
@@ -689,6 +714,7 @@ class AimatProceduralProperty(bpy.types.PropertyGroup):
     up_vector: bpy.props.FloatVectorProperty(default=(0.0, 0.0, 1.0), precision=6, name="Up Vector",
                                              description="The direction of up for the bone")
     preview: bpy.props.BoolProperty(default=True)
+    identifier: bpy.props.IntProperty(default=-1)
 
 
 def copy_aimat_procedural(source, destination):
@@ -698,29 +724,8 @@ def copy_aimat_procedural(source, destination):
     destination.up_vector = source.up_vector
 
 
-def enforce_unique_name(current_entry, entries):
-    taken_names = {entry.name for entry in entries if entry != current_entry}
-
-    if current_entry.name not in taken_names:
-        return
-
-    number = 0
-    prefix, separator, suffix = current_entry.name.rpartition(".")
-    base = prefix if separator else suffix
-    if separator and suffix.isdigit():
-        number = int(suffix)
-
-    while True:
-        number += 1
-        new_name = f"{base}.{number:03d}"
-        if new_name not in taken_names:
-            current_entry.name = new_name
-            return
-
-
 class JiggleProceduralProperty(bpy.types.PropertyGroup):
-    name: bpy.props.StringProperty(default="New Jiggle Procedural", name="Name", description="The name of the jiggle procedural",
-                                   update=lambda self, context: enforce_unique_name(self, context.object.source_procedural_bone_data.jiggle_procedurals))
+    name: bpy.props.StringProperty(default="New Jiggle Procedural", name="Name", description="The name of the jiggle procedural")
     target_bone: bpy.props.StringProperty(name="Target Bone", description="The bone that will be procedurally animated")
     tip_flex_type: bpy.props.EnumProperty(items=[("NONE", "None", "No Rotational Jiggle"), ("RIGID", "Rigid", "A Simple Rotational Jiggle"), ("FLEXIBLE", "Flexible", "A Complex Rotational Jiggle")],
                                           default="FLEXIBLE", name="Tip Flex Type", description="The rotational type of the jiggle procedural")
@@ -784,6 +789,7 @@ class JiggleProceduralProperty(bpy.types.PropertyGroup):
     boing_frequency: bpy.props.FloatProperty(soft_min=0.0, default=30.0, name="Boing Frequency", description="The speed of the squash and stretch")
     boing_amplitude: bpy.props.FloatProperty(soft_min=0.0, default=0.35, name="Boing Amplitude", description="The strength of the squash and stretch")
     preview: bpy.props.BoolProperty(default=True)
+    identifier: bpy.props.IntProperty(default=-1)
 
 
 def copy_jiggle_procedural(source, destination):
@@ -837,6 +843,7 @@ class SourceProceduralBoneDataProperty(bpy.types.PropertyGroup):
     jiggle_procedurals: bpy.props.CollectionProperty(type=JiggleProceduralProperty)
     active_jiggle_procedural: bpy.props.IntProperty(name="Active Jiggle Procedural")
     previewing: bpy.props.BoolProperty(update=update_previewing, options={"SKIP_SAVE"})
+    procedural_identifier_generator: bpy.props.IntProperty()
 
 
 class PreviewingArmatureObject(bpy.types.PropertyGroup):
@@ -874,7 +881,8 @@ class AddQuaternionProceduralOperator(bpy.types.Operator):
 
         quaternion_procedurals.add()
         source_procedural_bone_data.active_quaternion_procedural = len(quaternion_procedurals) - 1
-        enforce_unique_name(quaternion_procedurals[source_procedural_bone_data.active_quaternion_procedural], quaternion_procedurals)
+        quaternion_procedurals[source_procedural_bone_data.active_quaternion_procedural].identifier = source_procedural_bone_data.procedural_identifier_generator
+        source_procedural_bone_data.procedural_identifier_generator += 1
 
         return {"FINISHED"}
 
@@ -1358,7 +1366,8 @@ class AddAimatProceduralOperator(bpy.types.Operator):
 
         aimat_procedurals.add()
         source_procedural_bone_data.active_aimat_procedural = len(aimat_procedurals) - 1
-        enforce_unique_name(aimat_procedurals[source_procedural_bone_data.active_aimat_procedural], aimat_procedurals)
+        aimat_procedurals[source_procedural_bone_data.active_aimat_procedural].identifier = source_procedural_bone_data.procedural_identifier_generator
+        source_procedural_bone_data.procedural_identifier_generator += 1
 
         return {"FINISHED"}
 
@@ -1554,7 +1563,8 @@ class AddJiggleProceduralOperator(bpy.types.Operator):
 
         jiggle_procedurals.add()
         source_procedural_bone_data.active_jiggle_procedural = len(jiggle_procedurals) - 1
-        enforce_unique_name(jiggle_procedurals[source_procedural_bone_data.active_jiggle_procedural], jiggle_procedurals)
+        jiggle_procedurals[source_procedural_bone_data.active_jiggle_procedural].identifier = source_procedural_bone_data.procedural_identifier_generator
+        source_procedural_bone_data.procedural_identifier_generator += 1
 
         return {"FINISHED"}
 
