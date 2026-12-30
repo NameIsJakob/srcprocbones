@@ -307,23 +307,23 @@ def simulate_jiggle_procedural(previewer, jiggle_procedural, jiggle_state, curre
             local_velocity = Vector()
             local_velocity.x = goal_left.dot(jiggle_state.tip_velocity)
             local_velocity.y = goal_up.dot(jiggle_state.tip_velocity)
+            local_velocity.z = 0.0
 
             yaw_acceleration = jiggle_procedural.yaw_stiffness * local_error.x - jiggle_procedural.yaw_damping * local_velocity.x
 
             pitch_acceleration = jiggle_procedural.pitch_stiffness * local_error.y - jiggle_procedural.pitch_damping * local_velocity.y
 
             if jiggle_procedural.along_constraint == "CONSTRAINT":
-                jiggle_state.tip_acceleration = jiggle_state.tip_acceleration + yaw_acceleration * goal_left + pitch_acceleration * goal_up
+                jiggle_state.tip_acceleration += yaw_acceleration * goal_left + pitch_acceleration * goal_up
             else:
                 local_velocity.z = goal_forward.dot(jiggle_state.tip_velocity)
 
                 along_acceleration = jiggle_procedural.along_stiffness * local_error.z - jiggle_procedural.along_damping * local_velocity.z
 
-                jiggle_state.tip_acceleration = jiggle_state.tip_acceleration + yaw_acceleration * \
-                    goal_left + pitch_acceleration * goal_up + along_acceleration * goal_forward
+                jiggle_state.tip_acceleration += yaw_acceleration * goal_left + pitch_acceleration * goal_up + along_acceleration * goal_forward
 
-        jiggle_state.tip_velocity = jiggle_state.tip_velocity + jiggle_state.tip_acceleration * delta_time
-        jiggle_state.tip_position = jiggle_state.tip_position + jiggle_state.tip_velocity * delta_time
+        jiggle_state.tip_velocity += jiggle_state.tip_acceleration * delta_time
+        jiggle_state.tip_position += jiggle_state.tip_velocity * delta_time
 
         jiggle_state.tip_acceleration = Vector()
 
@@ -333,11 +333,6 @@ def simulate_jiggle_procedural(previewer, jiggle_procedural, jiggle_state, curre
             local_along.x = goal_left.dot(along)
             local_along.y = goal_up.dot(along)
             local_along.z = goal_forward.dot(along)
-
-            local_velocity = Vector()
-            local_velocity.x = goal_left.dot(jiggle_state.tip_velocity)
-            local_velocity.y = goal_up.dot(jiggle_state.tip_velocity)
-            local_velocity.z = goal_forward.dot(jiggle_state.tip_velocity)
 
             if jiggle_procedural.yaw_constraint == "CONSTRAINT":
                 yaw_error = atan2(local_along.x, local_along.z)
@@ -370,15 +365,11 @@ def simulate_jiggle_procedural(previewer, jiggle_procedural, jiggle_state, curre
                     jiggle_state.tip_position = goal_base_position + limit_along.y * limit_up + limit_along.z * limit_forward
 
                     limit_velocity = Vector((0.0, limit_up.dot(jiggle_state.tip_velocity), limit_forward.dot(jiggle_state.tip_velocity)))
-                    jiggle_state.tip_acceleration = jiggle_state.tip_acceleration - jiggle_procedural.yaw_friction * \
-                        (limit_velocity.y * limit_up + limit_velocity.z * limit_forward)
-                    jiggle_state.tip_velocity = -jiggle_procedural.yaw_bounce * \
-                        limit_velocity.x * limit_left + limit_velocity.y * limit_up + limit_velocity.z * limit_forward
+                    jiggle_state.tip_acceleration -= jiggle_procedural.yaw_friction * (limit_velocity.y * limit_up + limit_velocity.z * limit_forward)
+                    jiggle_state.tip_velocity = -jiggle_procedural.yaw_bounce * limit_velocity.x * limit_left + limit_velocity.y * limit_up + limit_velocity.z * limit_forward
 
                     along = jiggle_state.tip_position - goal_base_position
                     local_along = Vector((goal_left.dot(along), goal_up.dot(along), goal_forward.dot(along)))
-                    local_velocity = Vector((goal_left.dot(jiggle_state.tip_velocity), goal_up.dot(
-                        jiggle_state.tip_velocity), goal_forward.dot(jiggle_state.tip_velocity)))
 
             if jiggle_procedural.pitch_constraint == "CONSTRAINT":
                 pitch_error = atan2(local_along.y, local_along.z)
@@ -411,8 +402,7 @@ def simulate_jiggle_procedural(previewer, jiggle_procedural, jiggle_state, curre
                     jiggle_state.tip_position = goal_base_position + limit_along.x * limit_left + limit_along.z * limit_forward
 
                     limit_velocity = Vector((0.0, limit_up.dot(jiggle_state.tip_velocity), limit_forward.dot(jiggle_state.tip_velocity)))
-                    jiggle_state.tip_acceleration = jiggle_state.tip_acceleration - jiggle_procedural.pitch_friction * \
-                        (limit_velocity.x * limit_left + limit_velocity.z * limit_forward)
+                    jiggle_state.tip_acceleration -= jiggle_procedural.pitch_friction * (limit_velocity.x * limit_left + limit_velocity.z * limit_forward)
                     jiggle_state.tip_velocity = limit_velocity.x * limit_left - \
                         jiggle_procedural.pitch_bounce * limit_velocity.y * limit_up + limit_velocity.z * limit_forward
 
@@ -434,7 +424,7 @@ def simulate_jiggle_procedural(previewer, jiggle_procedural, jiggle_state, curre
 
         if jiggle_procedural.along_constraint == "CONSTRAINT":
             jiggle_state.tip_position = goal_base_position + jiggle_procedural.length * forward
-            jiggle_state.tip_velocity = jiggle_state.tip_velocity - jiggle_state.tip_velocity.dot(forward) * forward
+            jiggle_state.tip_velocity -= jiggle_state.tip_velocity.dot(forward) * forward
 
         left = goal_up.cross(forward).normalized()
         up = forward.cross(left)
@@ -454,14 +444,13 @@ def simulate_jiggle_procedural(previewer, jiggle_procedural, jiggle_state, curre
         bone_matrix[2][3] = goal_base_position.z
 
     if jiggle_procedural.base_flex_type == "SPRING":
-        jiggle_state.base_acceleration[2] -= jiggle_procedural.base_mass
+        jiggle_state.base_acceleration.z -= jiggle_procedural.base_mass
 
         error = goal_base_position - jiggle_state.base_position
-        jiggle_state.base_acceleration = jiggle_state.base_acceleration + jiggle_procedural.base_stiffness * error - \
-            jiggle_procedural.base_damping * jiggle_state.base_velocity
+        jiggle_state.base_acceleration += jiggle_procedural.base_stiffness * error - jiggle_procedural.base_damping * jiggle_state.base_velocity
 
-        jiggle_state.base_velocity = jiggle_state.base_velocity + jiggle_state.base_acceleration * delta_time
-        jiggle_state.base_position = jiggle_state.base_position + jiggle_state.base_velocity * delta_time
+        jiggle_state.base_velocity += jiggle_state.base_acceleration * delta_time
+        jiggle_state.base_position += jiggle_state.base_velocity * delta_time
 
         jiggle_state.base_acceleration = Vector()
 
@@ -478,35 +467,29 @@ def simulate_jiggle_procedural(previewer, jiggle_procedural, jiggle_state, curre
 
         if local_error.x < jiggle_procedural.base_minimum_left:
             local_error.x = jiggle_procedural.base_minimum_left
-            jiggle_procedural.base_acceleration = jiggle_state.base_acceleration - jiggle_procedural.base_friction_left * \
-                (local_velocity.y * goal_up + local_velocity.z * goal_forward)
+            jiggle_state.base_acceleration -= jiggle_procedural.base_friction_left * (local_velocity.y * goal_up + local_velocity.z * goal_forward)
         elif local_error.x > jiggle_procedural.base_maximum_left:
             local_error.x = jiggle_procedural.base_maximum_left
-            jiggle_procedural.base_acceleration = jiggle_state.base_acceleration - jiggle_procedural.base_friction_left * \
-                (local_velocity.y * goal_up + local_velocity.z * goal_forward)
+            jiggle_state.base_acceleration -= jiggle_procedural.base_friction_left * (local_velocity.y * goal_up + local_velocity.z * goal_forward)
 
         if local_error.y < jiggle_procedural.base_minimum_up:
             local_error.y = jiggle_procedural.base_minimum_up
-            jiggle_procedural.base_acceleration = jiggle_state.base_acceleration - jiggle_procedural.base_friction_up * \
-                (local_velocity.x * goal_left + local_velocity.z * goal_forward)
+            jiggle_state.base_acceleration -= jiggle_procedural.base_friction_up * (local_velocity.x * goal_left + local_velocity.z * goal_forward)
         elif local_error.y > jiggle_procedural.base_maximum_up:
             local_error.y = jiggle_procedural.base_maximum_up
-            jiggle_procedural.base_acceleration = jiggle_state.base_acceleration - jiggle_procedural.base_friction_up * \
-                (local_velocity.x * goal_left + local_velocity.z * goal_forward)
+            jiggle_state.base_acceleration -= jiggle_procedural.base_friction_up * (local_velocity.x * goal_left + local_velocity.z * goal_forward)
 
         if local_error.z < jiggle_procedural.base_minimum_forward:
             local_error.z = jiggle_procedural.base_minimum_forward
-            jiggle_procedural.base_acceleration = jiggle_state.base_acceleration - jiggle_procedural.base_friction_forward * \
-                (local_velocity.x * goal_left + local_velocity.y * goal_up)
+            jiggle_state.base_acceleration -= jiggle_procedural.base_friction_forward * (local_velocity.x * goal_left + local_velocity.y * goal_up)
         elif local_error.z > jiggle_procedural.base_maximum_forward:
             local_error.z = jiggle_procedural.base_maximum_forward
-            jiggle_procedural.base_acceleration = jiggle_state.base_acceleration - jiggle_procedural.base_friction_forward * \
-                (local_velocity.x * goal_left + local_velocity.y * goal_up)
+            jiggle_state.base_acceleration -= jiggle_procedural.base_friction_forward * (local_velocity.x * goal_left + local_velocity.y * goal_up)
 
         jiggle_state.base_position = goal_base_position + local_error.x * goal_left + local_error.y * goal_up + local_error.z * goal_forward
 
         jiggle_state.base_velocity = (jiggle_state.base_position - jiggle_state.last_base_position) / delta_time
-        jiggle_state.last_base_position = jiggle_state.base_position
+        jiggle_state.last_base_position = jiggle_state.base_position.copy()
 
         bone_matrix[0][3] = jiggle_state.base_position.x
         bone_matrix[1][3] = jiggle_state.base_position.y
@@ -517,7 +500,7 @@ def simulate_jiggle_procedural(previewer, jiggle_procedural, jiggle_state, curre
         speed = (goal_base_position - jiggle_state.last_boing_position).length
         jiggle_state.last_boing_position = goal_base_position
 
-        if speed < 0.00001:
+        if speed < 0.01:
             velocity = Vector((0.0, 0.0, 1.0))
             speed = 0.0
         else:
